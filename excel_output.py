@@ -6,6 +6,7 @@ import os
 import re
 import shutil
 import zipfile
+from datetime import date, timedelta
 
 from openpyxl import load_workbook
 from openpyxl.chart.label import DataLabel
@@ -20,6 +21,9 @@ from battery_optimizer import BatteryAction
 TEMPLATE_SHEET = "tabula"
 TEMPLATE_FIRST_ROW = 2
 TEMPLATE_ROWS = 140  # rows 2..141
+FIRST_DATE_CELL = "A1"
+SECOND_DATE_CELL = "B1"
+STATION_POWER_CELL = "G1"
 
 
 def build_color_map(app_cfg) -> dict:
@@ -49,6 +53,20 @@ def replace_column_c(filepath: str, values: list[float]) -> None:
     for i, value in enumerate(values):
         ws.cell(row=i + TEMPLATE_FIRST_ROW, column=3, value=value)
 
+    wb.save(filepath)
+
+
+def format_station_power(station_power_mw: float) -> str:
+    return f"{round(station_power_mw * 1000, 1):g} kW"
+
+
+def write_header_cells(filepath: str, station_power_mw: float, first_date: date) -> None:
+    """Write the station power (in kW) and the dates of the two days the prices cover."""
+    wb = load_workbook(filepath)
+    ws = wb[TEMPLATE_SHEET]
+    ws[FIRST_DATE_CELL] = first_date
+    ws[SECOND_DATE_CELL] = first_date + timedelta(days=1)
+    ws[STATION_POWER_CELL] = format_station_power(station_power_mw)
     wb.save(filepath)
 
 
@@ -203,12 +221,73 @@ def apply_chart_background(filepath: str) -> None:
 
     files["xl/charts/chart1.xml"] = chart_xml.encode("utf-8")
 
-    # Write back atomically
+    _write_zip(filepath, files)
+
+
+def _write_zip(filepath: str, files: dict[str, bytes]) -> None:
+    """Write `files` to a zip at `filepath`, replacing it atomically."""
     tmp = filepath + ".tmp"
     with zipfile.ZipFile(tmp, "w", zipfile.ZIP_DEFLATED) as zout:
         for name, data in files.items():
             zout.writestr(name, data)
     os.replace(tmp, filepath)
+
+
+def restore_chart_text_boxes(
+    template_path: str, filepath: str, station_power_mw: float, first_date: date
+) -> None:
+    """
+    Copies the text boxes inside the template's chart into the output, since
+    openpyxl drops them on save. Call this AFTER all openpyxl wb.save() calls.
+    """
+    rels_path = "xl/charts/_rels/chart1.xml.rels"
+    with zipfile.ZipFile(template_path) as z:
+        if rels_path not in z.namelist():
+            return
+        rels = z.read(rels_path).decode("utf-8")
+        target = re.search(r'Target="\.\./drawings/([^"]+)"', rels)
+        if "/chartUserShapes" not in rels or target is None:
+            return
+        shapes = z.read(f"xl/drawings/{target.group(1)}").decode("utf-8")
+
+    # Text boxes store a copy of their linked cell's text, which some viewers
+    # show without refreshing it.
+    second_date = first_date + timedelta(days=1)
+    for cell, text in {
+        FIRST_DATE_CELL: f"{first_date.month}/{first_date.day}/{first_date.year}",
+        SECOND_DATE_CELL: f"{second_date.month}/{second_date.day}/{second_date.year}",
+        STATION_POWER_CELL: format_station_power(station_power_mw),
+    }.items():
+        col, row = re.match(r"([A-Z]+)(\d+)", cell).groups()
+        shapes = re.sub(
+            rf'(textlink="[^"]*\${col}\${row}"(?:(?!</cdr:sp>).)*?<a:t>)[^<]*',
+            lambda m: m.group(1) + text,
+            shapes,
+            flags=re.DOTALL,
+        )
+
+    with zipfile.ZipFile(filepath) as z:
+        files = {name: z.read(name) for name in z.namelist()}
+
+    files["xl/drawings/chartShapes1.xml"] = shapes.encode("utf-8")
+    files[rels_path] = (
+        '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>'
+        '<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'
+        '<Relationship Id="rId1"'
+        ' Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartUserShapes"'
+        ' Target="../drawings/chartShapes1.xml"/></Relationships>'
+    ).encode("utf-8")
+    files["xl/charts/chart1.xml"] = files["xl/charts/chart1.xml"].replace(
+        b"</chartSpace>",
+        b'<userShapes xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+        b' r:id="rId1"/></chartSpace>',
+    )
+    files["[Content_Types].xml"] = files["[Content_Types].xml"].replace(
+        b"</Types>",
+        b'<Override PartName="/xl/drawings/chartShapes1.xml"'
+        b' ContentType="application/vnd.openxmlformats-officedocument.drawingml.chartshapes+xml"/></Types>',
+    )
+    _write_zip(filepath, files)
 
 
 def generate_formatted_excel(
@@ -218,13 +297,19 @@ def generate_formatted_excel(
     prices: list[float],
     threshold: float,
     color_map: dict,
+    station_power: float,
+    first_date: date,
     start_index: int = 0,
 ) -> None:
     """
     Duplicates `template_path` to `output_path` and fills it in: prices,
-    chart bar colors by action, red price labels below `threshold`, and the
-    24h-segment background band — the full pipeline both calculator.py's
-    live run and test_from_excel.py's test-mode run need.
+    station power (`station_power` is in MW, shown in kW), chart bar colors
+    by action, red price labels below `threshold`, the 24h-segment background
+    band, and the template's chart text boxes — the full pipeline both
+    calculator.py's live run and test_from_excel.py's test-mode run need.
+
+    `first_date` is the date of the first price slot; the prices run into the
+    following day.
 
     `start_index` is 0 for a full-day schedule (test mode always starts at
     slot 0); calculator.py's live run passes the actual slot the schedule
@@ -237,6 +322,9 @@ def generate_formatted_excel(
     print("Writing prices into template...")
     replace_column_c(output_path, prices)
 
+    print("Writing dates and station power into template...")
+    write_header_cells(output_path, station_power, first_date)
+
     print("Coloring chart bars by action...")
     color_chart_bars(output_path, schedule, start_index=start_index, color_map=color_map)
 
@@ -244,4 +332,6 @@ def generate_formatted_excel(
     color_label_text_below_threshold(output_path, prices, threshold)
 
     print("Applying chart background bands...")
-    apply_chart_background(output_path)  # must be called last
+    # These two edit the file directly, so they must come after every openpyxl save.
+    apply_chart_background(output_path)
+    restore_chart_text_boxes(template_path, output_path, station_power, first_date)

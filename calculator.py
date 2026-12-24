@@ -190,6 +190,8 @@ def _run_nordpool_from(
         prices=prices_list["price"],
         threshold=app_cfg.red_line_threshold,
         color_map=build_color_map(app_cfg),
+        station_power=station_power,
+        first_date=prices_list["datetime"][0].date(),
         start_index=slot_index,
     )
 

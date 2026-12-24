@@ -6,6 +6,7 @@ import argparse
 import csv
 import os
 from dataclasses import dataclass
+from datetime import date
 
 from openpyxl import load_workbook
 
@@ -164,6 +165,8 @@ def process_one_file(
             prices=inputs.prices,
             threshold=threshold,
             color_map=build_color_map(app_cfg),
+            station_power=inputs.station_power_mw,
+            first_date=date.today(),
         )
         print(f"Formatted Excel written to {xlsx_out}")
 

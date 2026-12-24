@@ -58,7 +58,7 @@ python test_from_excel.py path/to/file.xlsx --out schedule.csv --xlsx-out schedu
 python test_from_excel.py --input-dir testing_data --output-dir output
 ```
 
-The output workbook is a copy of `excel_template.xlsx` with the prices and schedule filled in. Other sheets in the input file are not carried over. Run with `--help` to see every option.
+The output workbook is a copy of `excel_template.xlsx` with the prices, the schedule and the station power (cell `G1`, in kW) filled in. Cells `A1` and `B1` hold the dates of the two days the prices cover. Test mode uses the day the file is generated and the day after, not the original dates of the saved prices. Other sheets in the input file are not carried over. Run with `--help` to see every option.
 
 There is no automated test suite. Changes to the optimizer are checked by running saved days through test mode. `.xlsx` and `.csv` files are gitignored, so those saved days are not in the repository.
 
