@@ -1,16 +1,14 @@
 name: Build macOS App
 
-# Push a v* tag to publish a release, or use "Run workflow" for an
-# unpublished build. See README.md.
+# Called by release.yml for releases. Use "Run workflow" for an unpublished
+# build. See README.md.
 
 on:
-  push:
-    tags:
-      - "v*"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
-  contents: write # to create a Release and upload the .dmg to it
+  contents: read
 
 jobs:
   build-macos:
@@ -93,10 +91,3 @@ jobs:
           name: BatteryOptimizer-macOS
           path: dist/BatteryOptimizer-*.dmg
           if-no-files-found: error
-
-      - name: Create GitHub Release
-        if: startsWith(github.ref, 'refs/tags/')
-        uses: softprops/action-gh-release@v2
-        with:
-          files: dist/BatteryOptimizer-*.dmg
-          generate_release_notes: true

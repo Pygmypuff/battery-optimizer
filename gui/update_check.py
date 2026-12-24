@@ -3,9 +3,11 @@
 from __future__ import annotations
 
 import json
+import ssl
 import urllib.request
 from urllib.error import URLError
 
+import certifi
 from PySide6.QtCore import QThread, Signal
 
 from version import __version__
@@ -30,6 +32,13 @@ def is_newer(latest_tag: str, current: str) -> bool:
     return _parse_version(latest_tag) > _parse_version(current)
 
 
+def ssl_context() -> ssl.SSLContext:
+    """System certificates plus certifi's, since a packaged macOS app may not find any system ones."""
+    context = ssl.create_default_context()
+    context.load_verify_locations(certifi.where())
+    return context
+
+
 class UpdateCheckWorker(QThread):
     """Checks GitHub once for a release newer than `version.__version__`.
 
@@ -48,7 +57,7 @@ class UpdateCheckWorker(QThread):
                 RELEASES_API_URL,
                 headers={"Accept": "application/vnd.github+json", "User-Agent": "BatteryOptimizer-update-check"},
             )
-            with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS) as response:
+            with urllib.request.urlopen(request, timeout=_TIMEOUT_SECONDS, context=ssl_context()) as response:
                 payload = json.load(response)
         except (URLError, TimeoutError, OSError, ValueError):
             return  # unreachable, rate-limited, or an unparseable response — stay silent

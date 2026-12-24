@@ -1,0 +1,43 @@
+name: Release
+
+# Runs when a v* tag is pushed. The release is published only after both
+# builds succeed, because publishing it is what triggers the update message
+# in older versions, so both downloads have to be there already.
+
+on:
+  push:
+    tags:
+      - "v*"
+
+permissions:
+  contents: read
+
+jobs:
+  macos:
+    uses: ./.github/workflows/build-macos.yml
+
+  windows:
+    uses: ./.github/workflows/build-windows.yml
+
+  release:
+    needs: [macos, windows]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write # to create the release
+
+    steps:
+      - name: Download both builds
+        uses: actions/download-artifact@v4
+        with:
+          pattern: BatteryOptimizer-*
+          path: dist
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            dist/*.dmg
+            dist/*.zip
+          fail_on_unmatched_files: true
+          generate_release_notes: true

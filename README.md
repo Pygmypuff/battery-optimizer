@@ -212,7 +212,13 @@ pip install pyinstaller
 pyinstaller BatteryOptimizer.spec --noconfirm
 ```
 
-PyInstaller can only build for the system it runs on, so the macOS app is built by GitHub Actions (`.github/workflows/build-macos.yml`).
+PyInstaller can only build for the system it runs on, so GitHub Actions builds the macOS and Windows apps on their own machines. The workflows are in `.github/workflows`:
+
+| File | Purpose |
+|---|---|
+| `release.yml` | Runs when a version tag is pushed: builds both apps, then publishes the release |
+| `build-macos.yml` | Builds the macOS `.dmg` |
+| `build-windows.yml` | Builds the Windows `.zip` |
 
 **To publish a release**, push a version tag:
 
@@ -221,13 +227,15 @@ git tag v0.2.0
 git push origin v0.2.0
 ```
 
-This builds the app, runs the self-test and attaches a `.dmg` to a new GitHub release. For a build without a release, use **Run workflow** in the Actions tab and download the result from the run's summary page.
+This builds and self-tests both apps, then publishes a GitHub release with the `.dmg` and the `.zip`. If either build fails, nothing is published. For a build without a release, open the macOS or Windows workflow in the Actions tab, choose **Run workflow**, and download the result from the run's summary page.
 
-**Self-test.** Running the built app with `--selftest` checks, without opening a window, that the MILP solver loads and the Excel template is included. It exits with an error code if either check fails.
+**Installing on Windows.** Extract the whole `.zip` and run `BatteryOptimizer.exe` from the extracted folder. It needs the files next to it, so don't move it out on its own. To update, delete the old folder and extract the new one. The app isn't code-signed, so Windows may show a SmartScreen warning the first time.
+
+**Self-test.** Running the built app with `--selftest` checks, without opening a window, that the MILP solver loads, the Excel template is included and HTTPS certificates are available for the update check. It exits with an error code if any check fails.
 
 **Version number.** `version.py` contains `0.0.0-dev` in the repository. Release builds replace it with the tag name, which is also used as the macOS app version.
 
-**Update notification.** On startup the app checks GitHub for a newer release in the background and shows a banner with a link if there is one. If GitHub can't be reached, nothing is shown and the app works as normal. Development builds (`0.0.0-dev`) skip the check.
+**Update notification.** On startup the app checks GitHub for a newer release in the background and shows a banner with a link if there is one. This works the same on macOS and Windows. If GitHub can't be reached, nothing is shown and the app works as normal. Development builds (`0.0.0-dev`) skip the check.
 
 **Icons.** `assets/icon.png` is the original. The Windows `icon.ico` made from it is committed, while the macOS `icon.icns` is generated during the GitHub Actions build because it needs Apple's tools.
 

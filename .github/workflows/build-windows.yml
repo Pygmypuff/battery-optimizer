@@ -1,0 +1,59 @@
+name: Build Windows App
+
+# Called by release.yml for releases. Use "Run workflow" for an unpublished
+# build. See README.md.
+
+on:
+  workflow_call:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build-windows:
+    runs-on: windows-latest
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Install dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+          pip install pyinstaller
+
+      - name: Stamp version from tag
+        # Untagged builds keep version.py's "0.0.0-dev", which turns off the
+        # update check.
+        if: startsWith(github.ref, 'refs/tags/')
+        shell: bash
+        run: sed -i "s/__version__ = \".*\"/__version__ = \"$GITHUB_REF_NAME\"/" version.py
+
+      - name: Build app
+        run: pyinstaller BatteryOptimizer.spec --noconfirm
+
+      - name: Self-test the build
+        # bash, because PowerShell doesn't wait for windowed apps or see their
+        # exit code. The timeout is for crashes, which open a dialog that
+        # nobody can close here.
+        shell: bash
+        timeout-minutes: 5
+        run: ./dist/BatteryOptimizer/BatteryOptimizer.exe --selftest
+
+      - name: Package as .zip
+        shell: pwsh
+        run: Compress-Archive -Path dist/BatteryOptimizer -DestinationPath "dist/BatteryOptimizer-$env:GITHUB_REF_NAME-windows.zip"
+
+      - name: Upload build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: BatteryOptimizer-Windows
+          path: dist/BatteryOptimizer-*.zip
+          if-no-files-found: error
