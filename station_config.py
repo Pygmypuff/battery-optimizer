@@ -1,24 +1,4 @@
-"""
-station_config.py
-==================
-Single source of truth for the station's hardware limits and economic
-thresholds — the values that used to be hardcoded separately into both
-calculator.py and test_from_excel.py.
-
-`DEFAULTS` matches exactly what was previously hardcoded in those two
-files. The GUI's config window (gui/config_window.py) reads/writes
-config.json (see app_paths.config_dir() — an OS-managed per-user location,
-deliberately *not* next to this file, so it survives the whole app bundle
-being replaced on update) via `load_config()` / `save_config()` /
-`reset_config()`; calculator.py and test_from_excel.py call `load_config()`
-at the start of each run so a change saved from the GUI takes effect on the
-very next run, without needing to restart the app.
-
-Deliberately has no dependency on `calculator.py`, `nordpool`, or anything
-else heavy — `battery_optimizer.py` (stdlib + optional numpy/scipy) and
-`app_paths.py` (stdlib + platformdirs) are the only imports, so this stays
-cheap to import from either module.
-"""
+"""Station limits, economic thresholds and chart colors, persisted to config.json."""
 
 from __future__ import annotations
 

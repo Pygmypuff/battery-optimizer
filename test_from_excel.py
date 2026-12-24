@@ -1,44 +1,4 @@
-"""
-test_from_excel.py
-===================
-Test harness for the battery optimizer that sources its inputs (station
-power + 15-minute price series) from a BESS forecast Excel file instead of
-a live nordpool fetch. This lets you re-run the exact same optimisation
-logic used in calculator.py against any historical/example day.
-
-Input file expectations (sheet "BESS (15)" by default):
-  - C3            : station power for the day. Stored in kW in this sheet
-                     (confirmed against the "jaudas" sheet's 0-140 kW power
-                     scale and the "Ranka(15)" sheet's C1 ~ 100-150 value),
-                     so it is divided by 1000 to get MW for StationConfig/
-                     StationState. Pass --power-unit mw if your sheet is
-                     already in MW.
-  - B4:B143       : time-of-day labels for each 15-min slot (informational
-                     only, not used numerically).
-  - C4:C143       : price EUR/MWh for each of the 140 slots (must be
-                     exactly 140 rows, matching calculator.py's expectation).
-
-This script intentionally does NOT import calculator.py, because
-calculator.py imports the `nordpool` package at module scope purely to
-fetch live prices, which isn't needed for offline testing and may not even
-be installed in a test environment. Config values (StationConfig fields,
-total_battery_capacity, bottom_unusable_pct, red_line_threshold) come from
-station_config.py instead, and the actual workbook-writing logic comes from
-excel_output.py — both dependency-light shared modules with no nordpool
-import, so this script and calculator.py can both use them freely.
-
-Optionally also writes a clean, single-sheet formatted .xlsx (schedule
-table + colored bar chart matching calculator.py's chart styling: red
-price labels below a threshold, and a light gradient background marking
-day segments) built from scratch — it does not carry over any of the extra
-sheets from the input workbook.
-
-Usage:
-    python test_from_excel.py path/to/BESS2026_08_06.xlsx
-    python test_from_excel.py path/to/file.xlsx --sheet "BESS (15)" \
-        --battery-pct 12 --initial-charge-price 0 \
-        --out schedule.csv --xlsx-out schedule.xlsx
-"""
+"""Run the battery optimizer on prices from a saved BESS forecast workbook (layout: see README.md)."""
 
 from __future__ import annotations
 

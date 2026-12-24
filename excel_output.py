@@ -1,22 +1,4 @@
-"""
-excel_output.py
-================
-Everything that writes/formats the generated output workbook — used to be
-duplicated near-verbatim between calculator.py (live Nordpool run) and
-test_from_excel.py (test-mode run from a saved input file), since
-test_from_excel.py deliberately avoids importing calculator.py (that would
-drag in the `nordpool` package at module scope, not needed for offline
-testing). Consolidated here instead, following the same pattern as
-station_config.py / app_paths.py: no dependency on calculator.py, nordpool,
-pytz, or pandas — just openpyxl, zipfile and battery_optimizer.BatteryAction
-(itself dependency-light) — so both call sites can share it for free.
-
-generate_formatted_excel() is the one entry point most callers want; the
-individual steps (duplicate_excel, replace_column_c, color_chart_bars,
-color_label_text_below_threshold, apply_chart_background) are exposed too
-since calculator.py's live run interleaves print() progress messages
-between them.
-"""
+"""Writes the formatted output workbook, for both live and test-mode runs."""
 
 from __future__ import annotations
 

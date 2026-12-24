@@ -1,124 +1,4 @@
-"""
-battery_optimizer.py
-====================
-Determines the optimal battery action (CHARGE / DISCHARGE / HOLD) for each
-15-minute slot in the upcoming planning window in order to maximise revenue.
-
-Units
------
-  Power     : MW
-  Energy    : MWh  (1 slot = 0.25 h, so 1 MW for one slot = 0.25 MWh)
-  Price     : EUR / MWh
-  Revenue   : EUR
-
-Algorithm design
------------------
-The schedule is solved as a mixed-integer program (MILP) via
-`scipy.optimize.milp` (HiGHS backend), which finds the mathematically
-maximum-profit schedule subject to every constraint below — not a
-heuristic approximation of it. If scipy isn't installed, or the solver
-can't return an optimal solution for some reason, this falls back to a
-greedy pairwise-matching heuristic (`_greedy_schedule`) that is still
-exactly constraint-correct, just not provably optimal.
-
-Formulation (`_milp_schedule`)
--------------------------------
-  1. Enumerate every candidate (source, sink) pair (i, j) with i
-     chronologically before j, where charging at i and discharging at j
-     would clear both the wear threshold (`price[j] - price[i] >= Y`) and
-     the discharge floor (`price[j] >= T`). Pre-existing battery charge
-     (StationState.battery_level) is one extra virtual source, priced at
-     `initial_charge_price`, available to pair with any j.
-  2. One continuous decision variable q_ij >= 0 per candidate pair — how
-     much energy (MWh) flows from source i to sink j.
-  3. One binary decision variable y_i per real slot — whether slot i acts
-     as a charge source (y_i=1) or a discharge sink (y_i=0) this run; this
-     is what makes it a MILP rather than a plain LP, since a slot
-     physically cannot be both in the same 15 minutes.
-  4. Maximise sum(q_ij * net_profit_per_mwh_ij) — see "What net_profit_per_
-     mwh means, and why Y is subtracted from it" below — subject to:
-       - source capacity   : sum_j q_ij <= max_charge_energy * y_i
-       - sink capacity     : sum_i q_ij <= max_discharge_energy * (1 - y_j)
-       - virtual source cap: sum_j q_(-1,j) <= initial battery_level
-       - 0 <= battery level at every slot boundary <= B (a linear running
-         sum of committed charges minus discharges up to that point)
-  Every constraint the user specified (C, S, P, B, Y, T) is therefore
-  modelled exactly, not approximated — the solver is free to use *any*
-  combination of pairs, in any order, that a feasible physical schedule
-  could realise, and proves it found the best one.
-
-What net_profit_per_mwh means, and why Y is subtracted from it
----------------------------------------------------------------------------
-Charging or discharging a slot is always compared to the counterfactual of
-holding it instead (selling P directly). Working through the algebra:
-holding forgoes `price[i]` of revenue per MWh diverted into the battery at
-slot i (this holds regardless of whether i's overflow_power is 0), and
-discharging nets `price[j] * eff` of extra revenue per MWh drawn from the
-battery at slot j, because only `eff` of what's drawn actually reaches the
-grid (see `discharge_efficiency`). So the *raw* achieved profit of routing
-one MWh from i to j is `price[j]*eff - price[i]`.
-
-Y is then subtracted from that: `net_profit_per_mwh = price[j]*eff -
-price[i] - Y`. Y isn't merely a pass/fail eligibility cutoff (that's what
-the `price[j] - price[i] >= Y` filter in _build_candidate_pairs is for,
-unchanged, on the raw unscaled spread — a trade that doesn't even clear Y
-once is never worth the wear at all) — it's a genuine per-MWh wear cost,
-charged every time the battery is actually cycled. Consider charging at 3,
-discharging at 6, charging at 6 again, discharging at 9: the gross spread
-captured (3 + 3 = 6) is identical to charging once at 3 and discharging
-once at 9, but the first version pays the wear cost of cycling the battery
-*twice* instead of once. Deducting Y from the objective (not just gating
-on it) makes the solver maximise total wear-adjusted profit rather than
-total gross spread, so it naturally consolidates into the fewest, largest
-cycles the rate/capacity limits allow, instead of fragmenting one big move
-into several smaller Y-clearing hops that individually "pass" but net less
-overall once every cycle's wear is paid for. `total_revenue` on the final
-OptimisationResult is still the true, un-adjusted EUR figure — this
-deduction only shapes *which* schedule gets chosen, not how it's reported.
-
-Rate limits
------------
-  eff_charge_rate     = min(C, P)              — charging: all of P goes to
-                        the battery, capped by the battery's own max rate.
-  eff_discharge_rate  = min(C, max(0, S - P))  — discharging: the station's
-                        own power P is sold directly; the battery makes up
-                        the difference to reach the sell cap S, capped by
-                        the battery's own max discharge rate.
-  overflow_power      = max(0, P - C)          — power that can't physically
-                        fit into the battery even while charging; sold
-                        immediately at the spot price.
-
-The charge:discharge ratio X described by the user (how many charge slots
-are needed, at the current P, to fill the battery relative to how many
-discharge slots are needed to empty it) is not tracked as a separate
-scheduling budget — it falls out naturally from the source/sink capacities
-above. `compute_charge_discharge_ratio` is kept as a standalone,
-informational figure (e.g. for logging/reporting), matching how it was
-used before.
-
-Performance
------------
-O(N^2) candidate pairs (continuous variables) plus N binary variables and
-O(N) boundary constraints. HiGHS solves this in well under a second for a
-day of 15-minute slots (N ~ 100-150). If this is ever run over a much
-longer horizon, the pair set should be pruned or the boundary constraints
-should move to an incremental/sparse formulation (already sparse here, but
-the O(N^2) pair count is the part that would need attention first).
-
-Pre-existing battery charge
-----------------------------
-If battery_level > 0 at the start of a run, StationState.initial_charge_price
-prices a virtual source slot (see step 1 above) so early discharges are
-evaluated against it correctly.
-
-Public API
-----------
-    compute_charge_discharge_ratio(station_power, cfg) -> float
-    optimise_battery_schedule(prices, cfg, state, start_slot) -> OptimisationResult
-    rerun_for_remaining_day(remaining_prices, cfg, updated_state, slots_elapsed)
-        -> OptimisationResult
-    print_schedule(result, all_prices) -> None
-"""
+"""Battery CHARGE / DISCHARGE / HOLD scheduler. The algorithm is explained in README.md."""
 
 from __future__ import annotations
 
@@ -271,7 +151,7 @@ def _build_candidate_pairs(
 ) -> list[tuple[int, int, float]]:
     """
     Every (source, sink, net_profit_per_mwh) triple that clears Y and T.
-    source == -1 is the pre-existing battery charge (see module docstring).
+    source == -1 is the pre-existing battery charge (see README.md).
 
     net_profit_per_mwh is the *wear-adjusted* profit — the raw achieved
     profit (pj*eff - pi) minus Y itself, not just pj-pi >= Y as an eligibility
@@ -608,7 +488,7 @@ def optimise_battery_schedule(
     capacity (B), the wear threshold (Y, checked per matched pair) and the
     discharge floor (T).
 
-    Solved exactly via MILP when scipy is available (see module docstring);
+    Solved exactly via MILP when scipy is available (see README.md);
     falls back to a constraint-correct greedy heuristic otherwise.
     """
     num_slots = len(prices)

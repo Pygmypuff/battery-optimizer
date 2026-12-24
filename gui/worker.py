@@ -1,10 +1,4 @@
-"""
-gui/worker.py
-=============
-Runs a long-running callable (a Nordpool live run, or a test-mode file run)
-on a background QThread so the GUI never freezes, and streams everything it
-prints (progress messages, warnings) into the console widget as it happens.
-"""
+"""Runs a job on a background thread and streams its printed output to the GUI."""
 
 from __future__ import annotations
 

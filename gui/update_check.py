@@ -1,13 +1,4 @@
-"""
-gui/update_check.py
-====================
-Fire-and-forget check against GitHub's "latest release" API, run on a
-background QThread so it can never delay app startup. Every failure mode
-(offline, DNS failure, timeout, rate limiting, a malformed response) is
-treated the same as "no update available" rather than raised or shown to
-the user — being unable to reach GitHub must never make the app feel broken
-or block it from launching, especially used offline at the station.
-"""
+"""Background check for a newer GitHub release. Stays silent on any failure."""
 
 from __future__ import annotations
 

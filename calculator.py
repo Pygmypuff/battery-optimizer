@@ -33,7 +33,7 @@ red_line_threshold = _DEFAULT_APP_CFG.red_line_threshold
 
 # Where excel_template.xlsx (a bundled, read-only resource) lives. Uses
 # bundle_dir() rather than raw __file__ so this still resolves correctly
-# once frozen by PyInstaller — see app_paths.py.
+# once frozen by PyInstaller — see README.md.
 SCRIPT_DIR = str(bundle_dir())
 
 
@@ -150,7 +150,7 @@ def _run_nordpool_from(
     app_cfg = load_config()
     cfg = app_cfg.station_config()
 
-    # Defaults to the OS-managed per-user output folder (see app_paths.py),
+    # Defaults to the OS-managed per-user output folder (see README.md),
     # not SCRIPT_DIR — once packaged, SCRIPT_DIR is inside the app bundle,
     # and generated workbooks would be lost every time the app updates.
     out_dir = Path(output_dir) if output_dir is not None else default_output_dir()

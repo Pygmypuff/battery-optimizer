@@ -1,15 +1,4 @@
-"""
-gui/chart_colors_window.py
-============================
-The output-chart color customization dialog: edits station_config.py's
-AppConfig.{charge_color,discharge_color,hold_color} — the CHARGE/DISCHARGE/
-HOLD bar colors in the generated output workbook's chart. Opened from a
-"Customize output chart…" button in gui.config_window.ConfigDialog.
-
-Each color has both a clickable swatch (opens Qt's native QColorDialog —
-a visual color wheel/grid, not just text) and a hex code field, kept in
-sync in both directions, so typing a code still works exactly as before.
-"""
+"""Dialog for customizing the output chart's bar colors."""
 
 from __future__ import annotations
 

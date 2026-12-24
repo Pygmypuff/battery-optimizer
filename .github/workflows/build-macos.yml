@@ -1,11 +1,7 @@
 name: Build macOS App
 
-# PyInstaller can't cross-compile — this has to actually run on macOS, which
-# is why this is a GitHub Actions workflow rather than something built
-# locally. Push a tag like "v0.2.0" to build + attach a .dmg to a new
-# GitHub Release; use "Run workflow" in the Actions tab any other time to
-# get a build without publishing anything (uploaded as a workflow artifact
-# instead, downloadable from the run's summary page).
+# Push a v* tag to publish a release, or use "Run workflow" for an
+# unpublished build. See README.md.
 
 on:
   push:
@@ -57,9 +53,8 @@ jobs:
       - name: Stamp version from tag
         # Only for a real tag push (not "Run workflow", which has no tag)
         # so version.py's "0.0.0-dev" default is left alone for ad-hoc
-        # builds — see version.py and gui/update_check.py for why that
-        # default matters (it's what suppresses the update-check banner
-        # for anyone running from source).
+        # builds; that default is what suppresses the update-check banner
+        # for anyone running from source.
         if: startsWith(github.ref, 'refs/tags/')
         run: sed -i '' "s/__version__ = \".*\"/__version__ = \"${{ github.ref_name }}\"/" version.py
 

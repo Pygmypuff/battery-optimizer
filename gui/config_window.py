@@ -1,21 +1,4 @@
-"""
-gui/config_window.py
-=====================
-The station-config dialog: edits the values in station_config.py's
-AppConfig (StationConfig's 6 fields, plus total_battery_capacity,
-bottom_unusable_pct, red_line_threshold). Hidden by default — opened from a
-button on the main window. "Save" persists to config.json (so the next run,
-even in a fresh process, uses it); "Reset to Defaults" just repopulates the
-form with the hardcoded defaults — you still need to hit Save to persist
-that. "Cancel" discards whatever's in the form.
-
-Also has a "Customize output chart…" button opening gui.chart_colors_window
-.ChartColorsDialog — a separate window (AppConfig's charge_color/
-discharge_color/hold_color fields aren't shown here). Both dialogs save via
-dataclasses.replace() over a freshly loaded config rather than constructing
-a bare AppConfig from just their own fields, so saving one never clobbers
-fields only the other manages.
-"""
+"""Settings dialog for the station config."""
 
 from __future__ import annotations
 

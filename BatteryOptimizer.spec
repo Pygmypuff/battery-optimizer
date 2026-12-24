@@ -1,28 +1,5 @@
 # -*- mode: python ; coding: utf-8 -*-
-"""
-PyInstaller spec for the Battery Optimizer GUI. Built on a macos-latest
-GitHub Actions runner (see .github/workflows/build-macos.yml) — PyInstaller
-can't cross-compile, it has to actually run on the target OS. The same spec
-also works for a local Windows/Linux build (`pyinstaller BatteryOptimizer.spec`)
-for testing; the macOS-only BUNDLE() step below is simply skipped elsewhere.
-
-excel_template.xlsx is bundled as a read-only data file at the app's root;
-app_paths.bundle_dir() is how the app finds it at runtime (`sys._MEIPASS`
-once frozen, since `__file__` doesn't point anywhere real for a module
-loaded out of PyInstaller's bundled archive). Everything the app *writes*
-(config.json, generated output workbooks) intentionally lives outside the
-bundle entirely — see app_paths.py — so replacing this whole .app on a
-future update never touches it.
-
-Icon: assets/icon.png is the master image (generated once, committed to
-the repo). assets/icon.ico (Windows) is generated from it and committed
-alongside it. assets/icon.icns (macOS) is NOT committed — .icns needs
-Apple's iconutil/sips, which only exist on macOS, so the build-macos.yml
-workflow generates it from icon.png as a step before this spec ever runs.
-A local non-macOS build (e.g. this same spec run on Windows for testing)
-just won't have a custom .app icon, which is fine — BUNDLE() is skipped
-outside macOS anyway.
-"""
+"""PyInstaller spec for the Battery Optimizer GUI (see README.md)."""
 
 import re
 from pathlib import Path

@@ -1,16 +1,4 @@
-"""
-gui/main_window.py
-===================
-Main window: a "Live (Nordpool)" tab and a "Test Mode" tab, sharing a
-console log and an "Open Output File" button underneath. Each tab just
-needs to hand `start_run` a callable and its arguments — that callable runs
-on a background thread (see gui/worker.py) so the window never freezes, and
-anything it prints shows up live in the console.
-
-Adding more tabs later (e.g. a graphs tab reading from the last output
-file) means adding a QWidget and one `self.tabs.addTab(...)` call here —
-the run/console/output plumbing doesn't need to change.
-"""
+"""Main window: the Live and Test Mode tabs, console and output button."""
 
 from __future__ import annotations
 

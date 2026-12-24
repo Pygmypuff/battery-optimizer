@@ -1,10 +1,4 @@
-"""
-gui/runners.py
-===============
-Thin wrappers around calculator.py (live Nordpool run) and test_from_excel.py
-(test-mode run from a saved input workbook) that the GUI's worker thread
-calls into. Both return the path to the generated, chart-colored .xlsx.
-"""
+"""Wrappers around the live and test-mode runs, called from the GUI's worker thread."""
 
 from __future__ import annotations
 
@@ -17,12 +11,12 @@ from station_config import load_config
 
 # Bundled, read-only resource (ships with the app, updates with it). Uses
 # bundle_dir() rather than raw __file__ so this still resolves correctly
-# once frozen by PyInstaller — see app_paths.py.
+# once frozen by PyInstaller — see README.md.
 PROJECT_DIR = bundle_dir()
 
 # Generated output workbooks. Deliberately NOT relative to PROJECT_DIR:
 # once packaged, that's inside the app bundle, and replacing the whole
-# bundle on update would wipe them. See app_paths.py.
+# bundle on update would wipe them. See README.md.
 OUTPUT_DIR = output_dir()
 
 

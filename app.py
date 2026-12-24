@@ -1,17 +1,4 @@
-"""
-app.py
-======
-Entry point for the battery optimizer GUI. Run with:
-
-    python app.py
-
-`--selftest` skips the window entirely and checks whether the exact MILP
-solver came up (as opposed to battery_optimizer.py's silent fallback to
-its greedy heuristic) and whether the bundled excel_template.xlsx was
-found — a quick way to sanity-check a freshly built .app/.exe from the
-command line, exiting non-zero if either check fails, so CI can gate a
-build on it without needing to interact with a GUI.
-"""
+"""GUI entry point. `--selftest` checks a build without opening a window (see README.md)."""
 
 import sys
 
