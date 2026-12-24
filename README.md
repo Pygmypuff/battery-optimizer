@@ -142,7 +142,7 @@ The console prints a ratio X: the number of slots needed to fill the battery div
 
 ### Fallback
 
-If SciPy is missing or the solver finds no optimal solution, a greedy method is used instead. It takes the same candidate trades from most to least profitable and accepts whatever still fits. The result respects the same limits but may earn less. A warning is shown when this happens.
+If SciPy is missing or the solver finds no optimal solution, a greedy method is used instead. It takes the same candidate trades from most to least profitable and accepts whatever still fits, stopping once a trade would no longer make a profit after wear and discharge losses. The result respects the same limits but may earn less. A warning is shown when this happens.
 
 ### Performance
 

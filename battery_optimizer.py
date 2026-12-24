@@ -297,7 +297,10 @@ def _greedy_schedule(
     energy_charged    = [0.0] * num_slots
     energy_discharged = [0.0] * num_slots
 
-    for i, j, _ in pairs:
+    for i, j, profit in pairs:
+        # Discharge losses can make a pair that clears Y unprofitable after wear.
+        if profit <= _EPS:
+            break
         if slot_role[j] == 'charge':
             continue
         if i == -1:
