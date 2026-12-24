@@ -24,6 +24,7 @@ TEMPLATE_ROWS = 140  # rows 2..141
 FIRST_DATE_CELL = "A1"
 SECOND_DATE_CELL = "B1"
 STATION_POWER_CELL = "G1"
+UNPLANNED_COLOR = "F2F2F2"  # bars before the schedule starts
 
 
 def build_color_map(app_cfg) -> dict:
@@ -71,7 +72,10 @@ def write_header_cells(filepath: str, station_power_mw: float, first_date: date)
 
 
 def color_chart_bars(filepath: str, slots, start_index: int, color_map: dict) -> None:
-    """Colors the bars in the excel chart to match the slot actions."""
+    """
+    Colors the bars in the excel chart to match the slot actions. Bars before
+    `start_index` weren't planned, so they get UNPLANNED_COLOR.
+    """
     if len(slots) + start_index != TEMPLATE_ROWS:
         raise ValueError(f"Expected {TEMPLATE_ROWS - start_index} SlotResults, got {len(slots)}")
 
@@ -82,11 +86,11 @@ def color_chart_bars(filepath: str, slots, start_index: int, color_map: dict) ->
 
     dpt_by_idx = {pt.idx: pt for pt in ser.dPt}
 
-    for i, slot in enumerate(slots):
-        bar_index = start_index + i
+    colors = [UNPLANNED_COLOR] * start_index + [color_map[slot.action] for slot in slots]
+    for bar_index, color in enumerate(colors):
         pt = dpt_by_idx[bar_index]
         pt.spPr.solidFill.schemeClr = None
-        pt.spPr.solidFill.srgbClr = color_map[slot.action]
+        pt.spPr.solidFill.srgbClr = color
 
     wb.save(filepath)
 

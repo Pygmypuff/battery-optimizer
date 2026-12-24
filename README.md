@@ -35,7 +35,9 @@ python calculator.py    # live run from the command line, using the station powe
 
 The app has two tabs:
 
-- **Live (Nordpool)**: enter the station power and battery level, then choose **Run from 14:00** or **Run from now**. The second is for rerunning mid-day when the station's output has changed. Prices start at 14:00 today, so before 14:00 both buttons give the same schedule. Tomorrow's prices must already be published.
+- **Live (Nordpool)**: enter the station power and battery level, then choose **Run from 14:00** or **Run from now**. The second is for rerunning mid-day when the station's output has changed.
+
+  Prices normally run from 14:00 today to the end of tomorrow. If tomorrow's prices aren't published yet, for example after midnight, the app uses 14:00 yesterday to the end of today and shows a warning in the console. In that case **Run from 14:00** starts at 14:00 yesterday, so use **Run from now** to plan from the current time.
 - **Test Mode**: run the same optimizer on a saved workbook.
 
 ## Test mode input files
@@ -58,7 +60,7 @@ python test_from_excel.py path/to/file.xlsx --out schedule.csv --xlsx-out schedu
 python test_from_excel.py --input-dir testing_data --output-dir output
 ```
 
-The output workbook is a copy of `excel_template.xlsx` with the prices, the schedule and the station power (cell `G1`, in kW) filled in. Cells `A1` and `B1` hold the dates of the two days the prices cover. Test mode uses the day the file is generated and the day after, not the original dates of the saved prices. Other sheets in the input file are not carried over. Run with `--help` to see every option.
+The output workbook is a copy of `excel_template.xlsx` with the prices, the schedule and the station power (cell `G1`, in kW) filled in. Cells `A1` and `B1` hold the dates of the two days the prices cover. Test mode uses the day the file is generated and the day after, not the original dates of the saved prices. Bars before the start of the schedule are very light grey, because those slots were not planned. Other sheets in the input file are not carried over. Run with `--help` to see every option.
 
 There is no automated test suite. Changes to the optimizer are checked by running saved days through test mode. `.xlsx` and `.csv` files are gitignored, so those saved days are not in the repository.
 

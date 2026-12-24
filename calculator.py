@@ -1,5 +1,5 @@
 from pathlib import Path
-from datetime import datetime, date
+from datetime import datetime, timedelta
 from nordpool import elspot
 import pytz
 import bisect
@@ -77,58 +77,55 @@ def battery_optimizer_run(prices: list[float], state: StationState, slots_elapse
 
 def fetch_prices():
     """
-    Fetch electricity prices from nordpool for today and tomorrow,
-    Converts prices to Riga timezone and filters out prices before 14:00 today.
+    Fetch electricity prices from nordpool, in Riga time, from 14:00 today to
+    the end of tomorrow. If tomorrow's prices aren't published yet (e.g. after
+    midnight), the window moves back one day: 14:00 yesterday to the end of today.
     Returns: dictionary with "datetime" and "price" lists.
-    throws: ValueError if tomorrow's prices cannot be fetched (e.g. not available yet).
+    throws: ValueError if the prices cannot be fetched.
     """
     riga_tz = pytz.timezone('Europe/Riga')
-    now = datetime.now(riga_tz)
-    target = now.replace(hour=14, minute=0, second=0, microsecond=0) # 14:00 today
-
+    today = datetime.now(riga_tz).date()
     prices_spot = elspot.Prices()
-    today_prices = prices_spot.fetch( # get todays prices
-        end_date=date.today(),
-        areas=["LV"],
-        resolution=15,
-    )
-    tomorrow_prices = prices_spot.fetch( # get tomorrows prices
-        areas=["LV"],
-        resolution=15,
-    )
 
-    # Check if prices were successfully fetched
-    if not tomorrow_prices:
-        raise ValueError("Failed to fetch tomorrow's prices. Prices might not be available yet.")
-    
+    def fetch_day(day):
+        return prices_spot.fetch(end_date=day, areas=["LV"], resolution=15)
+
+    first_day = today
+    today_prices = fetch_day(today)
+    tomorrow_prices = fetch_day(today + timedelta(days=1))
+    if tomorrow_prices:
+        days = [today_prices, tomorrow_prices]
+    else:
+        first_day = today - timedelta(days=1)
+        days = [fetch_day(first_day), today_prices]
+
+    if not all(days):
+        raise ValueError("Failed to fetch prices from Nordpool. Try again later.")
+
+    window_start = riga_tz.localize(datetime(first_day.year, first_day.month, first_day.day, 14))
+    slots = [
+        (entry["start"].astimezone(riga_tz), entry["value"])
+        for day in days
+        for entry in day["areas"]["LV"]["values"]
+        if entry["start"] >= window_start
+    ]
     prices_list = {
-    "datetime": [],
-    "price": [],
+        "datetime": [start for start, _ in slots],
+        "price": [price for _, price in slots],
     }
 
-    # add prices to prices_list, converting timestamps to Riga timezone
-    for entry in today_prices["areas"]["LV"]["values"]:
-        prices_list["datetime"].append(entry["start"].astimezone(riga_tz))
-        prices_list["price"].append(entry["value"])
-
-    for entry in tomorrow_prices["areas"]["LV"]["values"]:
-        prices_list["datetime"].append(entry["start"].astimezone(riga_tz))
-        prices_list["price"].append(entry["value"])
-
-    # Filter out prices that are before the target time
-    prices_list["datetime"], prices_list["price"] = zip(*[
-        (dt, price) for dt, price in zip(prices_list["datetime"], prices_list["price"])
-        if dt >= target
-    ])
+    if first_day != today:
+        window_end = prices_list["datetime"][-1] + timedelta(minutes=15)
+        print(f"WARNING: Tomorrow's prices aren't published yet. Using prices from "
+              f"{window_start:%d.%m.%Y %H:%M} to {window_end:%d.%m.%Y %H:%M}.")
 
     return prices_list
-
 
 
 # ── Live (Nordpool) run ──────────────────────────────────────────────────────
 
 def _run_nordpool_from(
-    target: datetime,
+    target: datetime | None,
     station_power: float,
     battery_pct: float,
     initial_charge_price: float,
@@ -137,8 +134,9 @@ def _run_nordpool_from(
     """
     Shared implementation for run_nordpool() (from 14:00) and
     run_nordpool_from_now() (from the current moment): fetch live Nordpool
-    prices, run the battery optimizer starting at `target`, and write a
-    formatted output workbook. Returns the path to the generated .xlsx.
+    prices, run the battery optimizer starting at `target` (None means the
+    first fetched price, at 14:00), and write a formatted output workbook.
+    Returns the path to the generated .xlsx.
 
     Progress is reported via plain `print()` calls, same as the rest of
     this module — callers that want to capture it (e.g. a GUI) can redirect
@@ -160,6 +158,12 @@ def _run_nordpool_from(
     prices_list = fetch_prices()
     print("=" * 78)
     print(f"Fetched {len(prices_list['price'])} electricity prices")
+
+    if target is None:
+        target = prices_list["datetime"][0]
+        if target.date() < datetime.now(target.tzinfo).date():
+            print(f"WARNING: This schedule starts at 14:00 yesterday ({target:%d.%m.%Y}). "
+                  f"To plan from the current time, use \"Run from now\".")
 
     slot_index = datetime_to_slot_index(target, prices_list["datetime"])
     print(f"Running battery optimizer from {target} (slot index {slot_index})...")
@@ -205,11 +209,11 @@ def run_nordpool(
     initial_charge_price: float = 0.0,
     output_dir: str | Path | None = None,
 ) -> Path:
-    """Run the optimizer for the rest of today, starting at 14:00 today."""
-    riga_tz = pytz.timezone('Europe/Riga')
-    now = datetime.now(riga_tz)
-    target = now.replace(hour=14, minute=0, second=0, microsecond=0)  # 14:00 today
-    return _run_nordpool_from(target, station_power, battery_pct, initial_charge_price, output_dir)
+    """
+    Run the optimizer from 14:00 today, or from 14:00 yesterday if tomorrow's
+    prices aren't published yet.
+    """
+    return _run_nordpool_from(None, station_power, battery_pct, initial_charge_price, output_dir)
 
 
 def run_nordpool_from_now(
@@ -219,9 +223,9 @@ def run_nordpool_from_now(
     output_dir: str | Path | None = None,
 ) -> Path:
     """
-    Run the optimizer for the rest of today, starting right now — a mid-day
-    rerun, e.g. after the station's actual power output has drifted from
-    what was assumed at the last 14:00 run.
+    Run the optimizer to the end of the known prices, starting right now — a
+    rerun, e.g. after the station's actual power output has drifted from what
+    was assumed at the last 14:00 run.
     """
     riga_tz = pytz.timezone('Europe/Riga')
     now = datetime.now(riga_tz)
